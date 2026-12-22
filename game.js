@@ -545,7 +545,7 @@ function purrTick(now, quiet) {
 const lap = () => clip('lick', .6), slurp = () => clip('slurp', .7), meow = urge => { if (opt.evie) clip('meow', .1 + .06 * urge, .08, 2000); }; // rounded off so it isn't shrill
 
 /* ---------- Interface ---------- */
-let msgT; function say(t, ms = 3200) { $('msg').textContent = t; $('msg').classList.remove('off'); clearTimeout(msgT); msgT = setTimeout(() => $('msg').classList.add('off'), ms); }
+let msgT; function say(t, ms = 3200) { const m = $('msg'), w = $('row'), b = $('bot'); m.textContent = t; m.style.bottom = $('hud').offsetHeight - (w.offsetTop + (w.offsetParent === b ? b.offsetTop : 0)) + 12 + 'px'; m.style.right = 12 + (rail ? rail + 4 : 0) + 'px'; $('msg').classList.remove('off'); clearTimeout(msgT); msgT = setTimeout(() => $('msg').classList.add('off'), ms); }
 $('tools').innerHTML = TOOLS.map(t => `<button id="t-${t.id}" aria-pressed="false"><i></i><svg viewBox="0 0 40 40" aria-hidden="true">${t.svg}</svg><b>${t.name}</b></button>`).join('');
 function pick(t, quiet) { endStroke(); resetAdvice(); for (const o of TOOLS) $('t-' + o.id).classList.remove('hint'); tool.held = opt.licks === 'full' ? load : 0; tool = t; for (const o of TOOLS) $('t-' + o.id).setAttribute('aria-pressed', o === t); load = t.held || 0; poke(1200); if (!quiet) say(t.tip); fill(); }
 function emptyAll() { load = 0; for (const o of TOOLS) o.held = 0; }
@@ -938,7 +938,7 @@ function begTick(dt, now) {
 }
 function mew(on, x, y) { const el = $('mew'); if (on) el.style.transform = `translate(${x}px,${y}px) rotate(6deg)`; el.classList.toggle('on', on); }
 /* Now and then a small monster stomps in and chases Evie back and forth behind the jar, until she has had enough of it */
-const KJ = {}, chase = { t: -1, next: 40, step: 0 };
+const KJ = {}, chase = { t: -1, next: 20, step: 0 };
 function buildMonster() {
   const g = KJ.g = new T.Group(), body = KJ.body = new T.Group(), head = KJ.head = new T.Group(); g.visible = false; scene.add(g); g.add(body); body.add(head);
   const skin = std(0xffffff, { roughness: .85, map: canvasTex(256, 256, c => { c.fillStyle = '#6dbb92'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 46; i++) { c.fillStyle = 'rgba(58,138,102,.35)'; c.beginPath(); c.ellipse(Math.random() * 256, Math.random() * 256, span(4, 10), span(3, 7), 0, 0, TAU); c.fill(); } }) }),
@@ -961,9 +961,9 @@ function buildMonster() {
 }
 const ENDS = 10.4;
 function chaseTick(dt, here) {
-  if (chase.t >= 0) { if (!here) { chase.t = -1; chase.next = span(60, 110); rawr(false); return; } chase.t += dt; poke(200); beg.mode = ''; beg.next = 4;
-    if (chase.t > ENDS) { chase.t = -1; chase.next = span(80, 150); beg.glow = .6; } return; }
-  if (here && opt.monster && !calm && !paused && tutN < 0 && !won && (chase.next -= dt) < 0) { chase.t = 0; chase.step = -1; chase.said = 0; poke(300); }
+  if (chase.t >= 0) { if (!here) { chase.t = -1; chase.next = chase.t > 7 ? span(60, 100) : 8; rawr(false); return; } chase.t += dt; poke(200); beg.mode = ''; beg.next = 4;
+    if (chase.t > ENDS) { chase.t = -1; chase.next = span(60, 100); beg.glow = .6; } return; }
+  if (here && opt.monster && !paused && !won && (chase.next -= dt) < 0) { chase.t = 0; chase.step = -1; chase.said = 0; poke(300); }
 }
 function rawr(on, x, y) { const el = $('rawr'); if (on) el.style.transform = `translate(${x}px,${y}px) rotate(-6deg)`; el.classList.toggle('on', on); }
 /* Where everyone is at time t. x runs across the screen: -1 and 1 are just out of sight */
@@ -977,13 +977,13 @@ function chasePlan(t, home) {
 }
 function chaseFrame(P, sc, home, D) {
   const t = chase.t, front = Math.atan2(Math.cos(view.az), Math.sin(view.az)), half = Math.tan(cam.fov * Math.PI / 360) * vw / vh, put = (o, x, d, y) => { const W = half * (cam.position.length() + d) + 1.15 * sc; o.position.set(-Math.cos(view.az) * d + Math.sin(view.az) * x * W, y, -Math.sin(view.az) * d - Math.cos(view.az) * x * W); return W; };
-  const W0 = half * (cam.position.length() + D) + 1.15 * sc, { e, m } = chasePlan(t, home / W0), trot = Math.abs(Math.sin(t * 13)), y = P.g.position.y;
-  put(P.g, e.x, D, y + (e.run ? trot * .3 * sc : 0) + .1 * (e.mew || 0)); P.g.rotation.y = front + e.dir * (e.run ? 1.05 : .9); P.g.rotation.z = e.run ? Math.sin(t * 13) * .07 : 0; P.sh.position.set(P.g.position.x, -.08, P.g.position.z);
+  const W0 = half * (cam.position.length() + D) + 1.15 * sc, { e, m } = chasePlan(t, home / W0), trot = calm ? 0 : Math.abs(Math.sin(t * 13)), y = P.g.position.y;
+  put(P.g, e.x, D, y + (e.run ? trot * .3 * sc : 0) + .1 * (e.mew || 0)); P.g.rotation.y = front + e.dir * (e.run ? 1.05 : .9); P.g.rotation.z = e.run && !calm ? Math.sin(t * 13) * .07 : 0; P.sh.position.set(P.g.position.x, -.08, P.g.position.z);
   P.eyes.visible = true; P.shut.visible = false; P.tail.rotation.z = Math.sin(t * 13) * .2; const back = Math.max(e.fear || 0, e.run ? 1 : 0); for (const r of P.ears) r.rotation.z = r.userData.r - r.userData.s * (.22 * back + .12 * (e.mew || 0)); if (e.fear) { P.head.rotation.y = -.7 * e.fear; lookTo(P, -.05, 0); }
   if (e.mew) { mouth(P, e.mew); P.head.rotation.x = -.05; }
   const g = KJ.g, k = (y + 1.35 * sc + .09) / 4.15, step = t * (m.run || 0) * 7.5, up = (m.hop || 0) * .5 * k, shy = m.scared || 0; g.visible = Math.abs(m.x) < 1.34; put(g, m.x, D + 1.1 - 1.5 * smooth(.55, 1.1, view.el), -.09 + up); g.scale.setScalar(k); g.rotation.y = front + m.dir * .95;
   KJ.sh.visible = g.visible; KJ.sh.material.opacity = 1; KJ.sh.position.set(g.position.x, -.079, g.position.z); KJ.sh.scale.setScalar(1.3);
-  KJ.body.rotation.z = m.run ? Math.sin(step) * .09 : 0; KJ.body.position.y = m.run ? Math.abs(Math.cos(step)) * .12 : .03 * Math.sin(t * 5); KJ.head.rotation.set(-.08 - .12 * shy, 0, m.run ? -Math.sin(step) * .06 : 0); KJ.tail.rotation.y = Math.sin(step * .5 + t) * .3;
+  KJ.body.rotation.z = m.run && !calm ? Math.sin(step) * .09 : 0; KJ.body.position.y = m.run ? calm ? 0 : Math.abs(Math.cos(step)) * .12 : .03 * Math.sin(t * 5); KJ.head.rotation.set(-.08 - .12 * shy, 0, m.run ? -Math.sin(step) * .06 : 0); KJ.tail.rotation.y = Math.sin(step * .5 + t) * .3;
   KJ.legs.forEach((l, i) => { const a = m.run ? Math.sin(step + i * Math.PI) : 0; l.rotation.x = -a * .5; l.position.y = .75 + Math.max(0, a) * .3; }); KJ.arms.forEach((a, i) => { a.rotation.x = -(.15 + 1.1 * shy) + Math.sin(t * 14 + i * 2) * (m.run ? .22 : .04); });
   if (m.run && g.visible) { const n = Math.floor(step / Math.PI); if (n !== chase.step) { chase.step = n; if (!paused) beep(m.scared ? 190 : 125, m.scared ? 90 : 48, .13, m.scared ? .1 : .2); } }
   if (t > 7.95 && !chase.said) { chase.said = 1; meow(1); }

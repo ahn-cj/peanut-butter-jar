@@ -26,7 +26,7 @@ h1,h2,.big{font-family:"Titan One","Arial Rounded MT Bold",system-ui,sans-serif;
 #dest{align-self:start}
 #eat{min-width:86px;height:50px;padding:0 24px;border-radius:25px;background:var(--cream);color:var(--red);font-size:20px;transition:opacity .2s}#eat.none{opacity:.5}
 #go{display:flex;gap:8px}#go #open{flex:1}
-#msg{grid-column:1/-1;justify-self:center;background:var(--deep);border-radius:22px;padding:9px 16px;font-size:15px;text-align:center;transition:opacity .25s;max-width:100%}
+#msg{position:absolute;left:12px;right:12px;width:fit-content;margin:0 auto;background:var(--deep);border-radius:22px;padding:9px 16px;font-size:15px;text-align:center;transition:opacity .25s;box-shadow:0 4px 14px rgba(10,25,70,.3)}
 #msg.off{opacity:0}
 #bot{padding:0 12px max(12px,env(safe-area-inset-bottom))}
 #row{display:flex;gap:8px;margin-bottom:8px}
@@ -67,7 +67,7 @@ h1,h2,.big{font-family:"Titan One","Arial Rounded MT Bold",system-ui,sans-serif;
 #bot{transition:transform .35s}#hud.licking #bot{transform:translateY(110%)}
 #mew{position:fixed;left:0;top:0;z-index:1;pointer-events:none;font-size:20px;line-height:1;background:var(--cream);color:var(--ink);border-radius:16px 16px 16px 3px;padding:7px 11px;opacity:0;transition:opacity .15s}#mew.on{opacity:1}
 #rawr{position:fixed;left:0;top:0;z-index:1;pointer-events:none;font:400 21px/1 'Titan One',system-ui,sans-serif;background:#2f7d5b;color:var(--cream);border-radius:16px 16px 3px 16px;padding:8px 12px;opacity:0;transition:opacity .15s}#rawr.on{opacity:1}
-#gear{display:grid;place-items:center;position:absolute;right:15px;top:104px;width:44px;height:44px;border-radius:50%;background:var(--deep);font-size:20px}#msg{max-width:calc(100% - 96px)!important}@media (max-height:480px){#gear{top:12px;right:160px}}
+#gear{display:grid;place-items:center;position:absolute;right:15px;top:104px;width:44px;height:44px;border-radius:50%;background:var(--deep);font-size:20px}@media (max-height:480px){#gear{top:12px;right:160px}}
 #tut{position:fixed;left:0;top:0;z-index:4;background:var(--cream);color:var(--ink);border-radius:20px;padding:14px 16px 6px;box-shadow:0 8px 24px rgba(10,25,70,.35)}#tut p{margin:0;font-size:17px;line-height:1.35}#tut div{display:flex;justify-content:space-between;align-items:center}#tut small{font-size:14px}#tut button{color:#b3261b;padding:0 8px;margin-right:-8px}
 #tut[data-tip]:not([data-tip=""])::after{content:"";position:absolute;width:18px;height:18px;background:var(--cream);transform:rotate(45deg);border-radius:3px}#tut[data-tip=down]::after{bottom:-7px;left:calc(var(--tip) - 9px)}#tut[data-tip=up]::after{top:-7px;left:calc(var(--tip) - 9px)}#tut[data-tip=right]::after{right:-7px;top:calc(50% - 9px)}
 .tutring{animation:tutring 1.3s ease-in-out infinite}#dest.tutring{border-radius:25px}#tools.tutring{border-radius:22px}@keyframes tutring{0%,100%{box-shadow:0 0 0 2px var(--cream)}50%{box-shadow:0 0 0 7px rgba(255,243,220,.65)}}
@@ -111,8 +111,8 @@ h1,h2,.big{font-family:"Titan One","Arial Rounded MT Bold",system-ui,sans-serif;
     <div><div id="pct" class="big">0%</div><small>clean</small><div id="timer" hidden><div id="clock" class="big">0:00.0</div><small id="split"></small></div></div>
     <div id="dest"><button id="eat" aria-label="Eat what’s on the tool yourself">Eat</button></div>
     <button id="gear" aria-label="Settings"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="5" stroke-width="3.4"/><path stroke-width="3.6" d="M12 3.200v1.300M12 19.500v1.300M3.200 12h1.300M19.500 12h1.300M5.800 5.800l.9.9M17.300 17.300l.9.9M5.800 18.200l.9-.9M17.300 6.700l.9-.9"/></svg></button>
-    <div id="msg" class="off" role="status"></div>
   </div>
+  <div id="msg" class="off" role="status"></div>
   <div id="bot">
     <div id="row">
       <button id="view">Look in</button>
@@ -153,8 +153,8 @@ h1,h2,.big{font-family:"Titan One","Arial Rounded MT Bold",system-ui,sans-serif;
 </div></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="jars.js?v=3"></script>
-<script src="sounds.js?v=3"></script>
-<script src="game.js?v=3"></script>
+<script src="jars.js?v=4"></script>
+<script src="sounds.js?v=4"></script>
+<script src="game.js?v=4"></script>
 </body>
 </html>
