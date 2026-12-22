@@ -3,7 +3,7 @@ const $ = id => document.getElementById(id);
 const T = window.THREE, V3 = T && T.Vector3;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 /* Settings, remembered on this device. licks: 'every' scoop, only when the tool is 'full', or 'off' */
-const opt = { sound: true, vol: .5, evie: true, buzz: true, licks: 'full', who: 'me', v: 2 }; try { const o = JSON.parse(localStorage.pbOpt || '{}'); if (o.v !== 2) { if (o.licks === 'every') delete o.licks; o.v = 2; } Object.assign(opt, o); } catch (_) {} // before v2 'every' was just the default, so it moves to the new one
+const opt = { sound: true, vol: .5, evie: true, monster: true, buzz: true, licks: 'full', who: 'me', v: 2 }; try { const o = JSON.parse(localStorage.pbOpt || '{}'); if (o.v !== 2) { if (o.licks === 'every') delete o.licks; o.v = 2; } Object.assign(opt, o); } catch (_) {} // before v2 'every' was just the default, so it moves to the new one
 function keepOpt() { try { localStorage.pbOpt = JSON.stringify(opt); } catch (_) {} }
 function buzz(ms) { if (opt.buzz) try { navigator.vibrate && navigator.vibrate(ms); } catch (_) {} }
 let paused = false; // while settings are open
@@ -590,7 +590,7 @@ $('snd').onclick = () => { audio(); setSound(muted); };
 /* ---------- Settings ---------- */
 let sure = 0;
 function setUI() {
-  for (const [id, on] of [['o-sound', opt.sound], ['o-evie', opt.evie], ['o-buzz', opt.buzz]]) $(id).setAttribute('aria-checked', on);
+  for (const [id, on] of [['o-sound', opt.sound], ['o-evie', opt.evie], ['o-monster', opt.monster], ['o-buzz', opt.buzz]]) $(id).setAttribute('aria-checked', on);
   $('o-vol').value = Math.round(opt.vol * 100); $('o-vol').disabled = $('o-evie').disabled = !opt.sound;
   $('whorow').hidden = opt.licks === 'off'; for (const b of $('o-who').children) b.setAttribute('aria-pressed', b.dataset.v === opt.who);
   for (const b of $('o-licks').children) b.setAttribute('aria-pressed', b.dataset.v === opt.licks);
@@ -601,6 +601,7 @@ function closeSet() { $('set').hidden = true; paused = false; poke(); }
 $('gear').onclick = $('gear2').onclick = openSet; $('o-close').onclick = closeSet; $('set').onclick = e => { if (e.target === $('set')) closeSet(); };
 $('o-sound').onclick = () => { setSound(!opt.sound); if (opt.sound) lap(); };
 $('o-vol').oninput = e => { opt.vol = e.target.value / 100; if (vol) vol.gain.setTargetAtTime(LOUD * opt.vol, ac.currentTime, .02); keepOpt(); }; $('o-vol').onchange = () => lap();
+$('o-monster').onclick = () => { opt.monster = !opt.monster; if (opt.monster) chase.next = 1; else { chase.t = -1; rawr(false); } keepOpt(); setUI(); }; // switching it on calls it over
 $('o-evie').onclick = () => { opt.evie = !opt.evie; keepOpt(); setUI(); meow(0); };
 $('o-buzz').onclick = () => { opt.buzz = !opt.buzz; keepOpt(); setUI(); buzz(18); };
 for (const b of $('o-who').children) b.onclick = () => { opt.who = b.dataset.v; keepOpt(); setUI(); };
@@ -830,6 +831,7 @@ mesh(pawGeo(.33, .23, .43), pawM, s * .43, -3.2, .74, foot); }
   });
   for (const k in toolG) { petTools[k] = toolG[k].clone(); petTools[k].visible = false; ps.add(petTools[k]); }
   { const c = canvasTex(128, 128, q => { const v = q.createRadialGradient(64, 64, 24, 64, 64, 63); v.addColorStop(0, 'rgba(8,24,70,.6)'); v.addColorStop(1, 'rgba(8,24,70,0)'); q.fillStyle = v; q.fillRect(0, 0, 128, 128); }), m = pets.cat.sh = mesh(new T.PlaneGeometry(4.2, 4.2), new T.MeshBasicMaterial({ map: c, transparent: true, depthWrite: false }), 0, -.08, 0, scene); m.rotation.x = -Math.PI / 2; m.visible = false; }
+  buildMonster();
   petBlob = mesh(blob.geometry, blob.material, 0, 0, 0, ps); petBlob.visible = false;
   ps.dim = mesh(new T.PlaneGeometry(40, 40), new T.MeshBasicMaterial({ color: 0x030d2b, transparent: true, depthWrite: false }), 0, 0, -8, ps); ps.dim.renderOrder = -1; ps.dim.visible = false;
   // a right hand gripping the handle, built along the tool's own axis (+Y runs away from the food, -Z faces you)
@@ -927,7 +929,7 @@ function begTick(dt, now) {
   purrTick(now, !playing || (act && act.mode === 'sad'));
   const here = playing && !openT && !(act && act.mode !== 'me'); if (stroke || act || !here) beg.last = now;
   const idle = (now - beg.last) / 1000; beg.urge = Math.max(smooth(6, 30, idle), (opt.who === 'me' ? .6 * smooth(45, 180, (now - beg.fedAt) / 1000) : smooth(20, 70, (now - beg.fedAt) / 1000)));
-  if (!here) { beg.show = 0; beg.mode = ''; beg.next = act && act.mode === 'lick' ? span(5, 9) : 2; mew(false); return; }
+  chaseTick(dt, here); if (!here) { beg.show = 0; beg.mode = ''; beg.next = act && act.mode === 'lick' ? span(5, 9) : 2; mew(false); return; }
   if (idle < 180 || gaze.set > 0) gazeTick(dt, !!stroke);
   if (beg.glow > 0) poke(200); if (beg.show < 1) { beg.show = Math.min(1, beg.show + dt * 1.8); poke(200); }
   if (beg.mode) { if (beg.mode === 'mew' && beg.t < .15 && beg.t + dt >= .15) meow(beg.urge); beg.t += dt; poke(200); if (beg.t > (beg.mode === 'mew' ? 1.3 : 2.4)) { beg.mode = ''; beg.next = mixN(span(5, 11), span(.8, 3), beg.urge); mew(false); } }
@@ -935,12 +937,65 @@ function begTick(dt, now) {
     if (idle < 180 && (beg.next -= dt * (act ? 4 : 1)) < 0) { beg.mode = Math.random() < .5 + .35 * beg.urge ? 'mew' : 'paw'; beg.t = 0; poke(200); } }
 }
 function mew(on, x, y) { const el = $('mew'); if (on) el.style.transform = `translate(${x}px,${y}px) rotate(6deg)`; el.classList.toggle('on', on); }
+/* Now and then a small monster stomps in and chases Evie back and forth behind the jar, until she has had enough of it */
+const KJ = {}, chase = { t: -1, next: 40, step: 0 };
+function buildMonster() {
+  const g = KJ.g = new T.Group(), body = KJ.body = new T.Group(), head = KJ.head = new T.Group(); g.visible = false; scene.add(g); g.add(body); body.add(head);
+  const skin = std(0xffffff, { roughness: .85, map: canvasTex(256, 256, c => { c.fillStyle = '#6dbb92'; c.fillRect(0, 0, 256, 256); for (let i = 0; i < 46; i++) { c.fillStyle = 'rgba(58,138,102,.35)'; c.beginPath(); c.ellipse(Math.random() * 256, Math.random() * 256, span(4, 10), span(3, 7), 0, 0, TAU); c.fill(); } }) }),
+    cream = std(0xf6e6b8, { roughness: .9 }), plate = std(0xff8f66, { roughness: .7 }), ink = std(0x2a1710, { roughness: .3 }), wht = std(0xffffff, { roughness: .4 }), red = std(0x8c2430, { roughness: .8 });
+  const turned = (pts, m, par) => mesh(new T.LatheGeometry(new T.SplineCurve(pts.map(q => new T.Vector2(...q))).getPoints(40).map(q => new T.Vector2(Math.max(0, q.x), q.y)), 40), m, 0, 0, 0, par);
+  turned([[0, .3], [.85, .38], [1.22, .95], [1.12, 1.65], [.78, 2.35], [.6, 2.8], [0, 3.05]], skin, body); ball(cream, 0, 1.3, .42, .88, 1.0, .82, body);
+  // big soft head with a blunt snout, a grumpy brow and two snaggle teeth
+  head.position.set(0, 3.05, .12); ball(skin, 0, .12, 0, .92, .76, .84, head); ball(skin, 0, -.12, .5, .74, .46, .62, head); ball(red, 0, -.3, .74, .5, .17, .4, head); ball(cream, 0, -.42, .5, .64, .24, .6, head);
+  for (const s of [-1, 1]) { const tooth = mesh(new T.ConeGeometry(.085, .2, 12), wht, s * .3, -.17, 1.03, head); tooth.rotation.x = -.15; ball(ink, s * .16, .1, 1.09, .045, .035, .03, head);
+    ball(wht, s * .43, .42, .56, .25, .27, .2, head); ball(ink, s * .41, .41, .73, .11, .14, .06, head); ball(wht, s * .37, .47, .785, .035, .04, .02, head); const b = ball(skin, s * .45, .66, .64, .3, .1, .2, head); b.rotation.z = s * .38;
+    const arm = new T.Group(); arm.position.set(s * .86, 2.05, .4); body.add(arm); (KJ.arms = KJ.arms || []).push(arm); ball(skin, s * .08, -.02, .3, .19, .19, .42, arm); for (const k of [-1, 0, 1]) { const c = mesh(new T.ConeGeometry(.05, .15, 10), cream, s * .08 + k * .1, -.02, .74, arm); c.rotation.x = Math.PI / 2; }
+    const leg = new T.Group(); leg.position.set(s * .62, .75, .1); g.add(leg); (KJ.legs = KJ.legs || []).push(leg); ball(skin, 0, -.1, 0, .5, .62, .56, leg); ball(skin, 0, -.56, .25, .46, .2, .6, leg); for (const k of [-1, 0, 1]) ball(cream, k * .24, -.62, .8, .1, .1, .12, leg); }
+  const tail = KJ.tail = new T.Group(); tail.position.set(0, .85, -.7); body.add(tail);
+  const tc = new T.CatmullRomCurve3([new V3(0, .1, .3), new V3(0, -.2, -.6), new V3(0, -.3, -1.4), new V3(0, .15, -2.1)]), tg = new T.TubeGeometry(tc, 30, 1, 18), tp = tg.attributes.position;
+  for (let i = 0; i <= 30; i++) { const c = tc.getPointAt(i / 30), q = .72 * Math.pow(1 - i / 30, .8) + .02; for (let k = 0; k <= 18; k++) { const n = i * 19 + k; tp.setXYZ(n, c.x + (tp.getX(n) - c.x) * q, c.y + (tp.getY(n) - c.y) * q, c.z + (tp.getZ(n) - c.z) * q); } } tg.computeVertexNormals(); mesh(tg, skin, 0, 0, 0, tail);
+  const spike = (y, z, s, tilt, par) => { const o = mesh(new T.ConeGeometry(.5, 1.15, 20), plate, 0, y, z, par); o.scale.set(.32 * s, s, s); o.rotation.x = tilt; }; // rounded plates down her back
+  spike(.62, -.55, .62, -.6, head); spike(2.65, -.72, .8, -1.0, body); spike(1.95, -1.12, 1.0, -1.15, body); spike(1.2, -1.35, .85, -1.3, body); spike(.32, -.75, .55, -.5, tail); spike(.0, -1.35, .4, -.3, tail);
+  for (const q of [body, head, tail, ...KJ.arms, ...KJ.legs]) fuse(q);
+  KJ.sh = pets.cat.sh.clone(); KJ.sh.visible = false; scene.add(KJ.sh);
+}
+const ENDS = 10.4;
+function chaseTick(dt, here) {
+  if (chase.t >= 0) { if (!here) { chase.t = -1; chase.next = span(60, 110); rawr(false); return; } chase.t += dt; poke(200); beg.mode = ''; beg.next = 4;
+    if (chase.t > ENDS) { chase.t = -1; chase.next = span(80, 150); beg.glow = .6; } return; }
+  if (here && opt.monster && !calm && !paused && tutN < 0 && !won && (chase.next -= dt) < 0) { chase.t = 0; chase.step = -1; chase.said = 0; poke(300); }
+}
+function rawr(on, x, y) { const el = $('rawr'); if (on) el.style.transform = `translate(${x}px,${y}px) rotate(-6deg)`; el.classList.toggle('on', on); }
+/* Where everyone is at time t. x runs across the screen: -1 and 1 are just out of sight */
+function chasePlan(t, home) {
+  const go = (a, b, t0, t1) => a + (b - a) * clamp((t - t0) / (t1 - t0), 0, 1), stand = .4;
+  const e = t < 1.2 ? { x: home, dir: 0, fear: smooth(.3, .8, t) } : t < 3.2 ? { x: go(home, 1.15, 1.2, 2.5), dir: 1, run: 1 } : t < 6.1 ? { x: go(1.15, -1.15, 3.2, 4.7), dir: -1, run: 1 } : t < 7 ? { x: go(-1.15, stand, 6.1, 7), dir: 1, run: 1 }
+    : t < 9.5 ? { x: stand, dir: -.75 * smooth(7, 7.3, t), mew: Math.sin(Math.PI * clamp((t - 7.9) / 1.1, 0, 1)) } : { x: stand + (home - stand) * smooth(9.5, 10.3, t), dir: -.75 * (1 - smooth(9.5, 9.9, t)) };
+  const m = t < 1.2 ? { x: go(-1.35, -.98, .2, 1.2), dir: 1, run: 1 } : t < 3.5 ? { x: go(-.98, 1.35, 1.2, 3.1), dir: 1, run: 1 } : t < 6.4 ? { x: go(1.35, -1.35, 3.6, 5.5), dir: -1, run: 1 } : t < 7.7 ? { x: go(-1.35, -.4, 6.6, 7.7), dir: 1, run: 1 }
+    : t < 8.7 ? { x: -.4 - .08 * smooth(8.1, 8.3, t), dir: .85, scared: smooth(8.05, 8.2, t), hop: Math.sin(Math.PI * clamp((t - 8.1) / .4, 0, 1)) } : { x: go(-.48, -1.45, 8.7, 9.6), dir: -1, run: 1.5, scared: 1 };
+  return { e, m };
+}
+function chaseFrame(P, sc, home, D) {
+  const t = chase.t, front = Math.atan2(Math.cos(view.az), Math.sin(view.az)), half = Math.tan(cam.fov * Math.PI / 360) * vw / vh, put = (o, x, d, y) => { const W = half * (cam.position.length() + d) + 1.15 * sc; o.position.set(-Math.cos(view.az) * d + Math.sin(view.az) * x * W, y, -Math.sin(view.az) * d - Math.cos(view.az) * x * W); return W; };
+  const W0 = half * (cam.position.length() + D) + 1.15 * sc, { e, m } = chasePlan(t, home / W0), trot = Math.abs(Math.sin(t * 13)), y = P.g.position.y;
+  put(P.g, e.x, D, y + (e.run ? trot * .3 * sc : 0) + .1 * (e.mew || 0)); P.g.rotation.y = front + e.dir * (e.run ? 1.05 : .9); P.g.rotation.z = e.run ? Math.sin(t * 13) * .07 : 0; P.sh.position.set(P.g.position.x, -.08, P.g.position.z);
+  P.eyes.visible = true; P.shut.visible = false; P.tail.rotation.z = Math.sin(t * 13) * .2; const back = Math.max(e.fear || 0, e.run ? 1 : 0); for (const r of P.ears) r.rotation.z = r.userData.r - r.userData.s * (.22 * back + .12 * (e.mew || 0)); if (e.fear) { P.head.rotation.y = -.7 * e.fear; lookTo(P, -.05, 0); }
+  if (e.mew) { mouth(P, e.mew); P.head.rotation.x = -.05; }
+  const g = KJ.g, k = (y + 1.35 * sc + .09) / 4.15, step = t * (m.run || 0) * 7.5, up = (m.hop || 0) * .5 * k, shy = m.scared || 0; g.visible = Math.abs(m.x) < 1.34; put(g, m.x, D + 1.1 - 1.5 * smooth(.55, 1.1, view.el), -.09 + up); g.scale.setScalar(k); g.rotation.y = front + m.dir * .95;
+  KJ.sh.visible = g.visible; KJ.sh.material.opacity = 1; KJ.sh.position.set(g.position.x, -.079, g.position.z); KJ.sh.scale.setScalar(1.3);
+  KJ.body.rotation.z = m.run ? Math.sin(step) * .09 : 0; KJ.body.position.y = m.run ? Math.abs(Math.cos(step)) * .12 : .03 * Math.sin(t * 5); KJ.head.rotation.set(-.08 - .12 * shy, 0, m.run ? -Math.sin(step) * .06 : 0); KJ.tail.rotation.y = Math.sin(step * .5 + t) * .3;
+  KJ.legs.forEach((l, i) => { const a = m.run ? Math.sin(step + i * Math.PI) : 0; l.rotation.x = -a * .5; l.position.y = .75 + Math.max(0, a) * .3; }); KJ.arms.forEach((a, i) => { a.rotation.x = -(.15 + 1.1 * shy) + Math.sin(t * 14 + i * 2) * (m.run ? .22 : .04); });
+  if (m.run && g.visible) { const n = Math.floor(step / Math.PI); if (n !== chase.step) { chase.step = n; if (!paused) beep(m.scared ? 190 : 125, m.scared ? 90 : 48, .13, m.scared ? .1 : .2); } }
+  if (t > 7.95 && !chase.said) { chase.said = 1; meow(1); }
+  const loud = (t > .7 && t < 2.1) || (t > 4 && t < 5.2) || (t > 8.2 && t < 9.1); if (loud && g.visible) { const v = new V3(m.dir > 0 ? .4 : -.4, 4.0, .3).applyMatrix4(g.matrixWorld).project(cam); $('rawr').textContent = shy ? 'eep!' : 'rawr'; rawr(true, clamp((v.x + 1) / 2 * vw, 8, vw - 84), clamp((1 - v.y) / 2 * vh, 84, vh)); } else rawr(false);
+  if (e.mew > .25) { const v = new V3(1.1, .5, 0).applyMatrix4(P.g.matrixWorld).project(cam); mew(true, clamp((v.x + 1) / 2 * vw, 8, vw - 90), Math.max(160, (1 - v.y) / 2 * vh + 34)); } else mew(false);
+}
 let evieFor = '', evieSize = 1, ref = null;
 function refCam(el) { // the camera as it would be at normal zoom
   ref = ref || cam.clone(); ref.copy(cam, false); const cy = TOP / 2; ref.position.set(Math.cos(view.az) * Math.cos(el) * fit, cy + Math.sin(el) * fit, Math.sin(view.az) * Math.cos(el) * fit); ref.lookAt(0, cy, 0); ref.updateMatrixWorld(); ref.updateProjectionMatrix(); return ref;
 }
 function begFrame(now) {
-  const P = pets.cat; P.g.visible = beg.show > 0; if (!P.g.visible) { P.sh.visible = false; return; } if (P.g.parent !== scene) scene.add(P.g);
+  KJ.g.visible = KJ.sh.visible = false; const P = pets.cat; P.g.rotation.z = 0; P.g.visible = beg.show > 0; if (!P.g.visible) { P.sh.visible = false; return; } if (P.g.parent !== scene) scene.add(P.g);
   const t = beg.t, m = beg.mode === 'mew' ? Math.sin(Math.PI * clamp(t / 1.1, 0, 1)) : 0, w = beg.mode === 'paw' ? smooth(0, .4, t) * (1 - smooth(1.95, 2.35, t)) : 0, look = smooth(.55, 1.1, view.el), D = 2.7 - .35 * look, // look: 0 side on, 1 looking down into the jar
     up = beg.show * beg.show * (3 - 2 * beg.show);
   const side = -.25, away = (q, y) => new V3(-Math.cos(view.az) * q, y, -Math.sin(view.az) * q), low = s => -.09 + s * (P.tall + .02);
@@ -954,6 +1009,7 @@ function begFrame(now) {
   for (const r of P.ears) r.rotation.z = r.userData.r + r.userData.s * -.12 * m; P.tail.rotation.z = Math.sin(t * 5) * .12 * Math.max(m, w); P.tail.scale.x = .6;
   P.paw.visible = w > .01; P.leg.visible = !P.paw.visible; P.paw.position.set(.5, -.1 - .86 * long, .5); P.paw.scale.setScalar(.86); P.paw.rotation.set(2.5 * (1 - w) + .5 * w, 0, w * (-.82 + .13 * Math.sin(t * 9)), 'ZXY');
   if (m > .25 && !act) { const v = new V3(1.1, .5, 0).applyMatrix4(P.g.matrixWorld).project(cam); mew(true, (v.x + 1) / 2 * vw, (1 - v.y) / 2 * vh); } else mew(false);
+  if (chase.t >= 0) chaseFrame(P, sc, side, D);
 }
 function petFrame(dt) {
   ps.dim.visible = ME.g.visible = ME.arm.visible = false;
@@ -963,7 +1019,7 @@ function petFrame(dt) {
   act.t += dt; const A = act, P = pets[A.kind], LAP = .75, eat = A.laps * LAP, PRE = A.mode === 'sad' ? .4 : .95, smackT = 2.1, t = A.t - PRE; A.out = PRE + eat + smackT; const e = A.t - A.out;
   if (e > .45) return play(null);
   const show = smooth(0, .45, A.t) * (1 - smooth(0, .45, e)), upp = 2 * 10 * Math.tan(Math.PI / 12) / vh, s = Math.min(Math.min(vw, 560) * .9 * upp / 2.4, 1.5), top = vh - $('bot').offsetHeight;
-  pcam.aspect = vw / vh; pcam.updateProjectionMatrix(); if (P.g.parent !== ps) ps.add(P.g); P.g.rotation.y = 0; P.paw.visible = false; P.leg.visible = true; P.tail.scale.x = 1; P.body.scale.y = .8; P.g.visible = true; P.g.scale.setScalar(s * (.86 + .14 * show)); const lean = A.mode === 'sad' ? 0 : smooth(-.35, .1, t) * (1 - smooth(eat, eat + .5, t)); // she leans in to the spoon, then sits back
+  pcam.aspect = vw / vh; pcam.updateProjectionMatrix(); if (P.g.parent !== ps) ps.add(P.g); P.g.rotation.y = P.g.rotation.z = 0; P.paw.visible = false; P.leg.visible = true; P.tail.scale.x = 1; P.body.scale.y = .8; P.g.visible = true; P.g.scale.setScalar(s * (.86 + .14 * show)); const lean = A.mode === 'sad' ? 0 : smooth(-.35, .1, t) * (1 - smooth(eat, eat + .5, t)); // she leans in to the spoon, then sits back
   P.g.position.set(0, .13 * vh * upp - (1 - show) * 6.5 - .1 * s * lean, -.35 * s + .45 * s * lean);
   ps.dim.visible = true; ps.dim.material.opacity = .45 * show; $('hud').classList.toggle('licking', e < 0);
   let len = 0, curl = 0, sway = 0, jaw = 0, nod = 0, roll = 0, happy = false, wig = 0;
